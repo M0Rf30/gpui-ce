@@ -1223,7 +1223,11 @@ impl AndroidPlatform {
     ///
     /// Useful in headless tests where there is no real ALooper.
     pub fn flush_main_thread_tasks(&self) {
-        self.state.lock().dispatcher.flush_main_thread_tasks();
+        // Tasks re-enter the platform (clipboard, window activation, ...), and
+        // `state` is not reentrant: running them under its guard deadlocks the
+        // native thread, which in turn blocks the UI thread in `onPause`.
+        let dispatcher = Arc::clone(&self.state.lock().dispatcher);
+        dispatcher.flush_main_thread_tasks();
     }
 }
 
