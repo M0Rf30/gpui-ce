@@ -494,7 +494,10 @@ fn generated_bind_group_layout(
         .iter()
         .map(|binding| wgpu::BindGroupLayoutEntry {
             binding: binding.binding,
-            visibility: wgpu::ShaderStages::from_bits_retain(binding.visibility),
+            visibility: wgpu::ShaderStages::from_bits_retain(wgpu::wgt::ShaderStagesBits([
+                binding.visibility,
+                0,
+            ])),
             ty: match binding.kind {
                 GeneratedBindingKind::Uniform(min_size) => wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
@@ -719,6 +722,7 @@ mod tests {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
@@ -804,6 +808,7 @@ mod tests {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());

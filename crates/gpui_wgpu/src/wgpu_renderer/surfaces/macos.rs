@@ -234,6 +234,7 @@ unsafe fn import_core_video_texture(
             1,
             1,
             size.into(),
+            None,
         )
     };
     Some(unsafe {
@@ -248,7 +249,11 @@ unsafe fn import_core_video_texture(
                 format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
+            wgpu::wgt::TextureUses::UNINITIALIZED,
+            // CoreVideo already filled the plane; wgpu must not clear it before first use.
+            true,
         )
     })
 }
@@ -294,6 +299,7 @@ mod tests {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         queue.write_texture(
             texture.as_image_copy(),

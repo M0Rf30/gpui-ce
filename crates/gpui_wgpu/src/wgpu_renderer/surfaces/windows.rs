@@ -263,6 +263,7 @@ fn capture_texture_descriptor(
         format: wgpu::TextureFormat::Bgra8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     }
 }
 

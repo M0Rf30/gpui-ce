@@ -15,12 +15,15 @@ use gpui_render::shaders::{
     interface as shader_interface,
 };
 
+/// Encodes and submits `scene`. The outer `None` means nothing was submitted. The inner
+/// index is `None` when wgpu reports no submission index, which is always the case on the
+/// WebGPU backend.
 pub(super) fn render_to_view(
     renderer: &mut WgpuRenderer,
     scene: &Scene,
     frame_view: &wgpu::TextureView,
     readback: Option<ReadbackCopy<'_>>,
-) -> Option<wgpu::SubmissionIndex> {
+) -> Option<Option<wgpu::SubmissionIndex>> {
     let Some(targets) = PreparedTargets::prepare(renderer, scene, frame_view) else {
         return None;
     };

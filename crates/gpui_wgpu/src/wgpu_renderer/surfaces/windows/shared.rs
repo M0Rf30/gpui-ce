@@ -94,12 +94,16 @@ impl SharedTexture {
                 size,
                 1,
                 1,
+                None,
             )
         };
         let texture = unsafe {
             device.create_texture_from_hal::<wgpu::hal::api::Dx12>(
                 hal_texture,
                 &capture_texture_descriptor("windows_capture_shared", size),
+                wgpu::wgt::TextureUses::UNINITIALIZED,
+                // Same as before wgpu 31: wgpu never lazily clears a texture imported from D3D.
+                true,
             )
         };
         Ok((
