@@ -33,7 +33,7 @@ impl RenderTarget {
                     capabilities
                         .formats
                         .iter()
-                        .find(|format| !format.is_srgb())
+                        .find(|format| !format.has_srgb_suffix())
                         .copied()
                 })
                 .or_else(|| capabilities.formats.first().copied())
@@ -82,6 +82,7 @@ impl RenderTarget {
                 desired_maximum_frame_latency: 2,
                 alpha_mode,
                 view_formats: Vec::new(),
+                color_space: wgpu::SurfaceColorSpace::Auto,
             },
             transparent_alpha_mode,
             opaque_alpha_mode,
@@ -233,15 +234,6 @@ fn clamped_size(size: Size<DevicePixels>, maximum: u32) -> (u32, u32) {
 fn select_alpha_modes(
     supported: &[wgpu::CompositeAlphaMode],
 ) -> Option<(wgpu::CompositeAlphaMode, wgpu::CompositeAlphaMode)> {
-    // A non-opaque CAMetalLayer, which WGPU's Metal backend reports as
-    // PostMultiplied, composites what gpui draws there as it does with Metal.
-    #[cfg(target_os = "macos")]
-    const TRANSPARENT: &[wgpu::CompositeAlphaMode] = &[
-        wgpu::CompositeAlphaMode::PreMultiplied,
-        wgpu::CompositeAlphaMode::Inherit,
-        wgpu::CompositeAlphaMode::PostMultiplied,
-    ];
-    #[cfg(not(target_os = "macos"))]
     const TRANSPARENT: &[wgpu::CompositeAlphaMode] = &[
         wgpu::CompositeAlphaMode::PreMultiplied,
         wgpu::CompositeAlphaMode::Inherit,
@@ -282,12 +274,12 @@ mod tests {
         // What WGPU's Metal backend reports for a CAMetalLayer.
         let metal = [
             wgpu::CompositeAlphaMode::Opaque,
-            wgpu::CompositeAlphaMode::PostMultiplied,
+            wgpu::CompositeAlphaMode::PreMultiplied,
         ];
         assert_eq!(
             select_alpha_modes(&metal),
             Some((
-                wgpu::CompositeAlphaMode::PostMultiplied,
+                wgpu::CompositeAlphaMode::PreMultiplied,
                 wgpu::CompositeAlphaMode::Opaque,
             )),
         );
