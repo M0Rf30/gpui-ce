@@ -58,6 +58,7 @@ impl WgpuRenderer {
                 format: self.target.format(),
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let readback = self
@@ -105,7 +106,11 @@ impl WgpuRenderer {
             .map_err(|error| anyhow::anyhow!("offscreen readback callback dropped: {error}"))?
             .map_err(|error| anyhow::anyhow!("failed to map offscreen readback: {error}"))?;
 
-        let mapped = target.readback.slice(..).get_mapped_range();
+        let mapped = target
+            .readback
+            .slice(..)
+            .get_mapped_range()
+            .map_err(|error| anyhow::anyhow!("failed to read offscreen readback: {error}"))?;
         let mut pixels = Vec::with_capacity(bytes_per_row as usize * height as usize);
         for row in mapped.chunks_exact(target.padded_bytes_per_row as usize) {
             pixels.extend_from_slice(&row[..bytes_per_row as usize]);
@@ -192,6 +197,7 @@ impl WgpuHeadlessRenderer {
         let target = self.target.as_ref().expect("target was just ensured");
         let submission =
             super::frame::render_to_view(&mut self.renderer, scene, &target.view, None)
+                .flatten()
                 .ok_or_else(|| anyhow::anyhow!("failed to render headless scene"))?;
         self.renderer
             .resources()
