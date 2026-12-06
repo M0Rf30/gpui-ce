@@ -11,7 +11,12 @@ It holds the published `gpui_ce_wgpu` 0.3.0 sources (from crates.io, published f
 a commit that is not in gpui-ce's git history) with the wgpu 29 → 31 port applied.
 The same port for gpui-ce's `main` is on the `wgpu-31` branch.
 
-Only `gpui_ce_wgpu` needed changes: the other 0.3.0 crates use wgpu through its
+The `lifecycle-surface-fix` branch also carries `gpui_ce_mobile` 0.3.0 (published sources, patched the
+same way): no frame is drawn while Android has taken the native window away (going to the
+background used to panic in a non-unwinding frame and abort the process), and the Activity's
+window insets are applied to a window that did not exist when they were first reported.
+
+Only `gpui_ce_wgpu` needed changes for wgpu 31: the other 0.3.0 crates use wgpu through its
 `gpui_ce_wgpu::wgpu` re-export and compile unchanged. Use it with the same name and
 version (0.3.0) through a patch, pinned by revision:
 
