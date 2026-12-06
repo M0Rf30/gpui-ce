@@ -1,0 +1,7 @@
+# Temporary wgpu 31 backport of gpui-ce 0.3.0, for aulos. See README.md.
+[workspace]
+members = ["crates/gpui_ce_wgpu"]
+resolver = "3"
+
+[patch.crates-io]
+gpui_ce_wgpu = { path = "crates/gpui_ce_wgpu" }
