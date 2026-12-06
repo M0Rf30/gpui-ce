@@ -169,16 +169,20 @@ impl WgpuRenderer {
 
     /// Acquires, renders, and presents one native or canvas surface frame.
     pub fn draw(&mut self, scene: &Scene) -> bool {
+        // Without a live surface (its resources were destroyed, or the platform took the
+        // native window away) there is nothing to draw into. Callers can run on a frame that
+        // was already requested when the window went away, so this is not an error.
         if !self.target.is_configured() {
             return false;
         }
-        let frame = match self
-            .resources()
-            .surface
+        let Some(surface) = self
+            .resources
             .as_ref()
-            .expect("draw requires a configured surface")
-            .get_current_texture()
-        {
+            .and_then(|resources| resources.surface.as_ref())
+        else {
+            return false;
+        };
+        let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
                 drop(frame);
@@ -220,12 +224,12 @@ impl WgpuRenderer {
     fn reconfigure_surface(&mut self) {
         self.target.request_redraw();
         let config = self.target.configuration().clone();
-        let resources = self.resources_mut();
-        resources
-            .surface
-            .as_ref()
-            .expect("draw requires a configured surface")
-            .configure(&resources.device, &config);
+        let Some(resources) = self.resources.as_ref() else {
+            return;
+        };
+        if let Some(surface) = resources.surface.as_ref() {
+            surface.configure(&resources.device, &config);
+        }
     }
 
     /// Keeps device resources alive while detaching a destroyed native surface.
@@ -289,8 +293,20 @@ impl WgpuRenderer {
         Ok(())
     }
 
+    /// Drops the GPU resources, including the surface. Drawing is a no-op until
+    /// [`Self::recover`] or [`Self::replace_surface`] brings them back.
     pub fn destroy(&mut self) {
         self.resources.take();
+        self.target.set_configured(false);
+    }
+
+    /// Whether the renderer has GPU resources and a surface to draw into.
+    pub fn has_surface(&self) -> bool {
+        self.target.is_configured()
+            && self
+                .resources
+                .as_ref()
+                .is_some_and(|resources| resources.surface.is_some())
     }
 
     pub fn device_lost(&self) -> bool {
