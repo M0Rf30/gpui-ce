@@ -236,7 +236,7 @@ pub(crate) fn report_gpu_outcome(outcome: GpuOutcome) {
 
 /// Registered by [`on_open_window`].
 static OPEN_WINDOW: Mutex<Option<OpenWindow>> = Mutex::new(None);
-/// Applied to the `Application` before `run_embedded`, so a host can register things
+/// Applied to the `Application` before `run`, so a host can register things
 /// that must exist before the first frame — an asset source, most importantly.
 type Configure = Box<dyn FnOnce(Application) -> Application + Send>;
 
@@ -280,7 +280,7 @@ fn wake_render_thread() {
 /// Like [`start`], but also registers an [`gpui::AssetSource`] on the `Application`
 /// GPUI builds on the render thread.
 ///
-/// `Application::with_assets` consumes the builder before `run_embedded`, so a host that
+/// `Application::with_assets` consumes the builder before `run`, so a host that
 /// only gets `&mut App` in its launch closure has no way to install one — anything
 /// resolved through the asset source (icons, SVGs) would silently come back empty.
 pub fn start_with_assets<A, F>(assets: A, launch: F)
@@ -299,7 +299,7 @@ where
 ///
 /// `launch` runs **on the render thread** once the first surface is available, with
 /// the same `&mut App` an `Application::run` closure gets. The application is built
-/// with `Application::run_embedded` and kept alive by this module.
+/// with `Application::run` and kept alive by this module.
 pub fn start<F>(launch: F)
 where
     F: FnOnce(&mut App) + Send + 'static,
@@ -519,7 +519,7 @@ fn on_surface_created(
 
     if app.handle.is_none() {
         // Without an `AndroidApp` to drive, `AndroidPlatform::run` invokes the
-        // callback immediately and returns — the shape `run_embedded` expects.
+        // callback immediately and returns — the shape `run` expects.
         // The handle is what keeps the `App` alive afterwards.
         let Some(launch) = app.launch.take() else {
             log::error!("gpui-main: no launch closure for the first window");
@@ -530,7 +530,7 @@ fn on_surface_created(
         if let Some(configure) = CONFIGURE.lock().expect("poisoned").take() {
             application = configure(application);
         }
-        app.handle = Some(application.run_embedded(launch));
+        app.handle = Some(application.run(launch));
         log::info!("gpui-main: GPUI app built for host {host}");
     }
 

@@ -30,7 +30,7 @@ thread_local! {
     /// The callbacks registered on this thread. Only their ids cross threads. A callback is
     /// moved out before it runs or drops, so it can register and remove callbacks itself.
     static CALLBACKS: RefCell<HashMap<u64, Callback>> = RefCell::new(HashMap::new());
-    static LOCAL_EVENTS: RefCell<VecDeque<(CallbackId, Arc<AtomicBool>, Event)>> = RefCell::new(VecDeque::new());
+    static LOCAL_EVENTS: RefCell<VecDeque<(CallbackId, Arc<AtomicBool>, Event)>> = const { RefCell::new(VecDeque::new()) };
     static DRAINING_LOCAL_EVENTS: RefCell<bool> = const { RefCell::new(false) };
 }
 
@@ -51,9 +51,7 @@ pub(super) enum Callback {
     Close(Option<Box<dyn FnOnce() + 'static>>),
     Appearance(Box<dyn FnMut(WindowAppearance) + 'static>),
     Active(Box<dyn FnMut(bool) + 'static>),
-    Visibility(Box<dyn FnMut(bool) + 'static>),
     Insets(Box<dyn FnMut(WindowInsets) + 'static>),
-    DisplaysChanged(Box<dyn FnMut() + 'static>),
     Quit(Box<dyn FnMut() -> bool + 'static>),
     OpenUrls(Box<dyn FnMut(Vec<String>) + 'static>),
     Reopen(Box<dyn FnMut() + 'static>),
@@ -67,9 +65,7 @@ pub(super) enum Event {
     Resize(Size<DevicePixels>, f32),
     Appearance(WindowAppearance),
     Active(bool),
-    Visibility(bool),
     Insets(WindowInsets),
-    DisplaysChanged,
     OpenUrls(Vec<String>),
     Reopen,
     KeyboardLayout,
@@ -284,16 +280,8 @@ fn invoke(id: CallbackId, active: Arc<AtomicBool>, event: Event) {
             cb(v);
             true
         }
-        (Callback::Visibility(cb), Event::Visibility(v)) => {
-            cb(v);
-            true
-        }
         (Callback::Insets(cb), Event::Insets(v)) => {
             cb(v);
-            true
-        }
-        (Callback::DisplaysChanged(cb), Event::DisplaysChanged) => {
-            cb();
             true
         }
         (Callback::OpenUrls(cb), Event::OpenUrls(v)) => {

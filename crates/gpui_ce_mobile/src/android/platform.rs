@@ -10,13 +10,14 @@
 use anyhow::{Context as _, Result};
 use futures::channel::oneshot;
 use gpui::{
-    Action, ActivityGuard, AnyWindowHandle, BackgroundExecutor, ClipboardItem, CursorStyle,
-    ForegroundExecutor, GestureTuning, KeybindingKeystroke, Keymap, Keystroke, Menu, MenuItem,
-    PathPromptOptions, Platform, PlatformDisplay, PlatformGestures, PlatformKeyboardLayout,
-    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, ThermalState,
-    WindowAppearance, WindowParams,
+    Action, AnyWindowHandle, BackgroundExecutor, ClipboardItem, CursorStyle, ForegroundExecutor,
+    GestureTuning, KeybindingKeystroke, Keymap, Keystroke, Menu, MenuItem, PathPromptOptions,
+    Platform, PlatformDisplay, PlatformGestures, PlatformKeyboardLayout, PlatformKeyboardMapper,
+    PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, ThermalState, WindowAppearance,
+    WindowParams,
 };
-use gpui_parley::{ParleyTextSystem, SystemFonts};
+use gpui_parley::ParleyTextSystem;
+use gpui_render::SwashGlyphRasterizer;
 use parking_lot::Mutex;
 use std::{
     cell::RefCell,
@@ -130,8 +131,6 @@ struct AndroidPlatformState {
     /// asking GPUI to open, and `open_window` takes it.
     pending_window: Option<Arc<AndroidWindow>>,
     displays: DisplayList,
-    /// Notifies GPUI when native display geometry is refreshed.
-    displays_changed_callback: Option<Registration>,
 
     // ── text ──────────────────────────────────────────────────────────────────
     text_system: Arc<ParleyTextSystem>,
@@ -312,7 +311,9 @@ impl AndroidPlatform {
         };
 
         let text_system = Arc::new(
-            ParleyTextSystem::new_with_system_font(SystemFonts::Load, "Roboto")
+            ParleyTextSystem::new(SwashGlyphRasterizer::default())
+                .with_system_fallback_family("Roboto")
+                .with_system_fonts()
                 // Fontique scans /system/fonts and reads fonts.xml for script
                 // fallback. Naming the families too keeps them first on Android
                 // 15 and newer, where fonts.xml is no longer updated, and puts
@@ -369,7 +370,6 @@ impl AndroidPlatform {
                 windows: WindowList::default(),
                 pending_window: None,
                 displays,
-                displays_changed_callback: None,
                 text_system,
                 clipboard: AndroidClipboard::default(),
                 credentials: AndroidCredentialStore::default(),
@@ -504,7 +504,7 @@ impl AndroidPlatform {
         } else {
             // No `AndroidApp` to drive: either headless / test mode, or the host-driven
             // entry point (`super::host`), whose render thread owns the loop and keeps
-            // the app alive through `Application::run_embedded`. Invoke the callback
+            // the app alive through `Application::run`. Invoke the callback
             // immediately and return.
             let cb = self.take_callback(|state| &mut state.finish_launching);
             if let Some(cb) = cb {
@@ -781,10 +781,6 @@ impl AndroidPlatform {
             "native-session retirement must run on owner thread"
         );
 
-        // Close local-task admission first. Callback removal below may wake
-        // these tasks, which are then canceled by draining their typed queue
-        // entries on this owner thread.
-        let scopes = dispatcher.begin_local_task_retirements();
         let mut windows = {
             let state = self.state.lock();
             state.windows.iter().cloned().collect::<Vec<_>>()
@@ -817,7 +813,6 @@ impl AndroidPlatform {
             let displays = std::mem::take(&mut state.displays);
             let gpu_context = state.gpu_context.take();
             let registrations = (
-                state.displays_changed_callback.take(),
                 state.finish_launching.take(),
                 state.quit_callback.take(),
                 state.reopen_callback.take(),
@@ -837,9 +832,9 @@ impl AndroidPlatform {
         drop(registrations);
         drop(init_callback);
 
-        // Callback and task cancellation can enqueue further local wakeups.
-        // Drain until every registered scope is empty and atomically sealed.
-        dispatcher.finish_local_task_retirements(&scopes);
+        // Dropping callbacks can enqueue further owner-thread wakeups; run them
+        // here, on the owner, before the dispatcher shuts down.
+        dispatcher.flush_main_thread_tasks();
 
         for window in &windows {
             window.retire_native_resources_on_owner();
@@ -893,10 +888,6 @@ impl AndroidPlatform {
     ) {
         let display = AndroidDisplay::from_activity(native_window, asset_manager);
         self.state.lock().displays = DisplayList::single(display);
-        let callback = { self.state.lock().displays_changed_callback.clone() };
-        if let Some(callback) = callback {
-            callback.dispatch(CallbackEvent::DisplaysChanged);
-        }
     }
 
     // ── clipboard ─────────────────────────────────────────────────────────────
@@ -1331,12 +1322,6 @@ impl Platform for AndroidPlatform {
             .map(|d| Rc::new(d.clone()) as Rc<dyn PlatformDisplay>)
     }
 
-    fn on_displays_changed(&self, callback: Box<dyn FnMut()>) {
-        let dispatcher = Arc::clone(&self.state.lock().dispatcher);
-        let registration = Registration::new(Some(dispatcher), Callback::DisplaysChanged(callback));
-        self.replace_callback(registration, |state| &mut state.displays_changed_callback);
-    }
-
     fn active_window(&self) -> Option<AnyWindowHandle> {
         // Android does not have a window-stack concept — there is at most one
         // active window (the primary window).  GPUI uses `AnyWindowHandle`
@@ -1440,19 +1425,8 @@ impl Platform for AndroidPlatform {
         self.replace_callback(registration, |state| &mut state.quit_callback);
     }
 
-    fn on_system_sleep(&self, _callback: Box<dyn FnMut()>) {
-        // Android reports Activity pause/background transitions, not a distinct
-        // imminent-system-sleep event. Do not misreport every pause as sleep.
-    }
-
     fn on_system_wake(&self, _callback: Box<dyn FnMut()>) {
         // Android reports Activity resume/foreground transitions instead.
-    }
-
-    fn prevent_idle_sleep(&self, reason: &str) -> Task<Result<ActivityGuard>> {
-        Task::ready(Err(anyhow::anyhow!(
-            "Android idle-sleep prevention is unavailable (requested: {reason})"
-        )))
     }
 
     fn hide_cursor_until_mouse_moves(&self) {
@@ -1720,17 +1694,8 @@ impl Platform for SharedPlatform {
     fn on_quit(&self, callback: Box<dyn FnMut() -> bool>) {
         <AndroidPlatform as Platform>::on_quit(&self.0, callback)
     }
-    fn on_displays_changed(&self, callback: Box<dyn FnMut()>) {
-        <AndroidPlatform as Platform>::on_displays_changed(&self.0, callback)
-    }
-    fn on_system_sleep(&self, callback: Box<dyn FnMut()>) {
-        <AndroidPlatform as Platform>::on_system_sleep(&self.0, callback)
-    }
     fn on_system_wake(&self, callback: Box<dyn FnMut()>) {
         <AndroidPlatform as Platform>::on_system_wake(&self.0, callback)
-    }
-    fn prevent_idle_sleep(&self, reason: &str) -> Task<Result<ActivityGuard>> {
-        <AndroidPlatform as Platform>::prevent_idle_sleep(&self.0, reason)
     }
     fn hide_cursor_until_mouse_moves(&self) {
         <AndroidPlatform as Platform>::hide_cursor_until_mouse_moves(&self.0)

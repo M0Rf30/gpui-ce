@@ -235,9 +235,7 @@ impl fmt::Debug for AndroidDisplay {
 
 impl PlatformDisplay for AndroidDisplay {
     fn id(&self) -> DisplayId {
-        // Truncate the u64 id to u32 — on Android the pointer-derived id
-        // fits in 32 bits for the lower half, and DisplayId only stores u32.
-        DisplayId::new(self.id as u64)
+        DisplayId::new(self.id)
     }
 
     fn uuid(&self) -> Result<uuid::Uuid> {
@@ -248,13 +246,6 @@ impl PlatformDisplay for AndroidDisplay {
         let namespace = uuid::Uuid::NAMESPACE_OID;
         let name = format!("android-display-{:#x}", self.id);
         Ok(uuid::Uuid::new_v5(&namespace, name.as_bytes()))
-    }
-
-    fn refresh_interval(&self) -> Option<std::time::Duration> {
-        // Android does not expose a stable refresh interval through the NDK
-        // surface API used by this backend. Report unknown instead of assuming
-        // 60 Hz; display refresh changes require a host DisplayManager bridge.
-        None
     }
 
     fn bounds(&self) -> gpui::Bounds<gpui::Pixels> {

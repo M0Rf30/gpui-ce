@@ -25,8 +25,8 @@ mod custom_gpu {
     use gpui::ApplicationHandle;
     use gpui::context::AppContextEntity;
     use gpui::{
-        App, Bounds, Context, ParentElement, Render, Styled, TitlebarOptions, Window,
-        WindowBounds, WindowOptions, div, px, size,
+        App, Bounds, Context, ParentElement, Render, Styled, TitlebarOptions, Window, WindowBounds,
+        WindowOptions, div, px, size,
     };
     use gpui_ce_wgpu::{WgpuContextHandle, WgpuRenderTarget};
     use gpui_platform::application;

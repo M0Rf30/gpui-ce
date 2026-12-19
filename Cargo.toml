@@ -3,6 +3,7 @@ members = [
   "./crates/gpui/",
   "./crates/gpui_render/",
   "./crates/gpui_web/",
+  "./crates/gpui_ce_mobile/",
   "./crates/gpui_wgpu/",
   "./crates/gpui_ce_parley/",
   "./crates/gpui_linux/",
@@ -252,6 +253,7 @@ gpui_macos = { path = "./crates/gpui_macos/", version = "0.4.0", package = "gpui
 gpui_apple = { path = "./crates/gpui_apple/", version = "0.4.0", package = "gpui_ce_apple" }
 gpui_windows = { path = "./crates/gpui_windows/", version = "0.4.0", package = "gpui_ce_windows" }
 gpui_web = { path = "./crates/gpui_web/", version = "0.4.0", package = "gpui_ce_web" }
+gpui_mobile = { path = "./crates/gpui_ce_mobile/", version = "0.4.0", package = "gpui_ce_mobile" }
 gpui_parley = { path = "./crates/gpui_ce_parley/", version = "0.4.0", package = "gpui_ce_parley", default-features = false }
 
 gpui_wgpu = { path = "./crates/gpui_wgpu/", version = "0.4.0", package = "gpui_ce_wgpu" }

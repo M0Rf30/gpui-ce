@@ -38,7 +38,6 @@ use gpui::{
     self, AtlasKey, AtlasTile, Capslock, DispatchEventResult, GpuSpecs, Modifiers, PlatformAtlas,
     PlatformDisplay, PlatformInputHandler, PlatformWindow, PromptButton, PromptLevel,
     RequestFrameOptions, WindowBackgroundAppearance, WindowBounds, WindowControlArea,
-    WindowVisibility,
 };
 use gpui_wgpu::{GpuContext, NativeBackend, WgpuRenderer, WgpuSurfaceConfig, wgpu};
 use parking_lot::Mutex;
@@ -188,10 +187,7 @@ fn device_api_level() -> i32 {
     *LEVEL.get_or_init(|| {
         let mut value = [0u8; libc::PROP_VALUE_MAX as usize];
         let len = unsafe {
-            libc::__system_property_get(
-                b"ro.build.version.sdk\0".as_ptr().cast(),
-                value.as_mut_ptr().cast(),
-            )
+            libc::__system_property_get(c"ro.build.version.sdk".as_ptr(), value.as_mut_ptr().cast())
         };
         if len <= 0 {
             // Unreadable: report the lowest level so we skip the high-refresh request
@@ -340,7 +336,6 @@ struct WindowState {
     close_callback: Option<Registration>,
     appearance_callback: Option<Registration>,
     active_status_callback: Option<Registration>,
-    visibility_callback: Option<Registration>,
     insets_callback: Option<Registration>,
 }
 
@@ -519,7 +514,6 @@ impl AndroidWindow {
             close_callback: None,
             appearance_callback: None,
             active_status_callback: None,
-            visibility_callback: None,
             insets_callback: None,
         }));
 
@@ -626,7 +620,6 @@ impl AndroidWindow {
             close_callback: None,
             appearance_callback: None,
             active_status_callback: None,
-            visibility_callback: None,
             insets_callback: None,
         }));
 
@@ -958,20 +951,14 @@ impl AndroidWindow {
         let prev = self
             .active
             .swap(active, std::sync::atomic::Ordering::AcqRel);
-        let (active_callback, visibility_callback) = {
+        let active_callback = {
             let mut state = self.state.lock();
             state.is_active = active;
-            (
-                state.active_status_callback.clone(),
-                state.visibility_callback.clone(),
-            )
+            state.active_status_callback.clone()
         };
         if prev != active {
             if let Some(callback) = active_callback {
                 callback.dispatch_deferred(CallbackEvent::Active(active));
-            }
-            if let Some(callback) = visibility_callback {
-                callback.dispatch_deferred(CallbackEvent::Visibility(active));
             }
         }
         drop(serial);
@@ -1202,7 +1189,6 @@ impl AndroidWindow {
                 state.close_callback.take(),
                 state.appearance_callback.take(),
                 state.active_status_callback.take(),
-                state.visibility_callback.take(),
                 state.insets_callback.take(),
             )
         };
@@ -1281,15 +1267,6 @@ impl AndroidWindow {
             &mut state.active_status_callback
         });
     }
-    pub fn on_visibility_change<F>(&self, cb: F)
-    where
-        F: FnMut(bool) + 'static,
-    {
-        let registration =
-            Registration::new(self.dispatcher.clone(), Callback::Visibility(Box::new(cb)));
-        self.install_registration(registration, true, |state| &mut state.visibility_callback);
-    }
-
     /// Whether the GPU supports dual-source blending (subpixel text AA).
     pub fn supports_subpixel_aa(&self) -> bool {
         self.state
@@ -1612,14 +1589,6 @@ impl PlatformWindow for AndroidPlatformWindow {
         self.window.is_active()
     }
 
-    fn visibility(&self) -> WindowVisibility {
-        if self.window.is_active() {
-            WindowVisibility::Visible
-        } else {
-            WindowVisibility::Hidden
-        }
-    }
-
     fn is_hovered(&self) -> bool {
         // Touch-based — always "hovered" when active.
         self.window.is_active()
@@ -1654,22 +1623,6 @@ impl PlatformWindow for AndroidPlatformWindow {
 
     fn is_fullscreen(&self) -> bool {
         true
-    }
-
-    fn on_visibility_change(&self, mut callback: Box<dyn FnMut(WindowVisibility)>) {
-        self.window.on_visibility_change(move |visible| {
-            callback(if visible {
-                WindowVisibility::Visible
-            } else {
-                WindowVisibility::Hidden
-            })
-        });
-    }
-
-    fn on_display_changed(&self, _callback: Box<dyn FnMut()>) {
-        // Android does not expose a native moved-to-display event for this
-        // NativeActivity surface. Surface recreation and resize notifications
-        // carry the geometry changes this backend can observe.
     }
 
     fn on_request_frame(&self, mut callback: Box<dyn FnMut(RequestFrameOptions)>) {
@@ -2119,15 +2072,15 @@ impl FallbackAtlas {
 impl PlatformAtlas for FallbackAtlas {
     fn get_or_insert_with<'a>(
         &self,
-        key: AtlasKey,
+        key: &AtlasKey,
         build: &mut dyn FnMut() -> anyhow::Result<
             Option<(gpui::Size<gpui::DevicePixels>, std::borrow::Cow<'a, [u8]>)>,
         >,
     ) -> anyhow::Result<Option<AtlasTile>> {
         let mut state = self.state.lock();
 
-        if let Some(tile) = state.tiles.get(&key) {
-            return Ok(Some(tile.clone()));
+        if let Some(tile) = state.tiles.get(key) {
+            return Ok(Some(*tile));
         }
 
         let data = build()?;
@@ -2148,7 +2101,7 @@ impl PlatformAtlas for FallbackAtlas {
                 },
             };
 
-            state.tiles.insert(key, tile.clone());
+            state.tiles.insert(key.clone(), tile);
             Ok(Some(tile))
         } else {
             Ok(None)
@@ -2247,7 +2200,6 @@ mod tests {
         window.on_close(|| panic!("callback installed after retirement"));
         window.on_appearance_changed(|_| panic!("callback installed after retirement"));
         window.on_active_status_change(|_| panic!("callback installed after retirement"));
-        window.on_visibility_change(|_| panic!("callback installed after retirement"));
         window.clear_callbacks_on_owner();
     }
 
