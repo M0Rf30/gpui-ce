@@ -23,8 +23,9 @@ mod custom_gpu {
 
     #[cfg(target_family = "wasm")]
     use gpui::ApplicationHandle;
+    use gpui::context::AppContextEntity;
     use gpui::{
-        App, AppContext, Bounds, Context, ParentElement, Render, Styled, TitlebarOptions, Window,
+        App, Bounds, Context, ParentElement, Render, Styled, TitlebarOptions, Window,
         WindowBounds, WindowOptions, div, px, size,
     };
     use gpui_ce_wgpu::{WgpuContextHandle, WgpuRenderTarget};
