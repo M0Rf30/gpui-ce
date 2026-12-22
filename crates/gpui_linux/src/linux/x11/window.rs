@@ -291,6 +291,7 @@ pub struct X11WindowState {
     edge_constraints: Option<EdgeConstraints>,
     pub handle: AnyWindowHandle,
     last_insets: [u32; 4],
+    #[cfg(feature = "accessibility")]
     accesskit_adapter: Option<accesskit_unix::Adapter>,
 }
 
@@ -857,6 +858,7 @@ impl X11WindowState {
                 decorations: WindowDecorations::Server,
                 last_insets: [0, 0, 0, 0],
                 edge_constraints: None,
+                #[cfg(feature = "accessibility")]
                 accesskit_adapter: None,
                 counter_id: sync_request_counter,
                 last_sync_counter: None,
@@ -1343,6 +1345,7 @@ impl X11WindowStatePtr {
             fun(focus);
             self.callbacks.borrow_mut().active_status_change = Some(fun);
         }
+        #[cfg(feature = "accessibility")]
         if let Some(adapter) = self.state.borrow_mut().accesskit_adapter.as_mut() {
             adapter.update_window_focus_state(focus);
         }
@@ -2041,6 +2044,7 @@ impl PlatformWindow for X11Window {
         let _ = self.0.xcb.bell(0);
     }
 
+    #[cfg(feature = "accessibility")]
     fn a11y_init(&self, callbacks: gpui::A11yCallbacks) {
         let activation_handler = TrivialActivationHandler {
             callback: callbacks.activation,
@@ -2056,6 +2060,7 @@ impl PlatformWindow for X11Window {
         self.0.state.borrow_mut().accesskit_adapter = Some(adapter);
     }
 
+    #[cfg(feature = "accessibility")]
     fn a11y_tree_update(&self, tree_update: accesskit::TreeUpdate) {
         let mut state = self.0.state.borrow_mut();
         if let Some(adapter) = state.accesskit_adapter.as_mut() {
@@ -2063,6 +2068,7 @@ impl PlatformWindow for X11Window {
         }
     }
 
+    #[cfg(feature = "accessibility")]
     fn a11y_update_window_bounds(&self) {
         let mut state = self.0.state.borrow_mut();
         let scale = state.scale_factor;
@@ -2094,28 +2100,34 @@ impl PlatformWindow for X11Window {
     }
 }
 
+#[cfg(feature = "accessibility")]
 struct TrivialActivationHandler {
     callback: Box<dyn Fn() -> Option<accesskit::TreeUpdate> + Send + 'static>,
 }
 
+#[cfg(feature = "accessibility")]
 impl accesskit::ActivationHandler for TrivialActivationHandler {
     fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> {
         (self.callback)()
     }
 }
 
+#[cfg(feature = "accessibility")]
 struct TrivialActionHandler(Box<dyn Fn(accesskit::ActionRequest) + Send + 'static>);
 
+#[cfg(feature = "accessibility")]
 impl accesskit::ActionHandler for TrivialActionHandler {
     fn do_action(&mut self, request: accesskit::ActionRequest) {
         (self.0)(request);
     }
 }
 
+#[cfg(feature = "accessibility")]
 struct TrivialDeactivationHandler {
     callback: Box<dyn Fn() + Send + 'static>,
 }
 
+#[cfg(feature = "accessibility")]
 impl accesskit::DeactivationHandler for TrivialDeactivationHandler {
     fn deactivate_accessibility(&mut self) {
         (self.callback)();

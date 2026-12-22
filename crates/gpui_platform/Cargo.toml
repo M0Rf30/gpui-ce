@@ -13,7 +13,9 @@ workspace = true
 path = "src/gpui_platform.rs"
 
 [features]
-default = []
+default = ["accessibility"]
+# Linux and FreeBSD: screen reader support (the other platforms always have it).
+accessibility = ["gpui_linux/accessibility"]
 bench-support = [
   "gpui/bench-support",
   "gpui_apple/bench-support",

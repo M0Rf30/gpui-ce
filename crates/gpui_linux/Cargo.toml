@@ -13,7 +13,10 @@ workspace = true
 path = "src/gpui_linux.rs"
 
 [features]
-default = ["wayland", "x11"]
+default = ["wayland", "x11", "accessibility"]
+# Screen reader support over AT-SPI. Its D-Bus crates are still on zbus 5 while everything else here
+# is on zbus 6: an app that does not want both leaves it out.
+accessibility = ["dep:accesskit_unix"]
 test-support = ["gpui/test-support"]
 wayland = [
   "bitflags",
@@ -49,7 +52,7 @@ x11 = [
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 accesskit.workspace = true
-accesskit_unix.workspace = true
+accesskit_unix = { workspace = true, optional = true }
 anyhow.workspace = true
 bytemuck = "1"
 collections.workspace = true
