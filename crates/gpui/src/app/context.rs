@@ -1,7 +1,8 @@
 use crate::{
     App, AppContext, AsEntityId, AsyncApp, AsyncWindowContext, DispatchPhase, Entity, EntityId,
     EventEmitter, FocusHandle, FocusOutEvent, Focusable, KeystrokeEvent, KeystrokeObserver,
-    Priority, SubscriberSet, Subscription, Task, WeakEntity, WeakFocusHandle, Window, context::*,
+    Priority, SubscriberSet, Subscription, Task, WeakEntity, WeakFocusHandle, Window,
+    WindowVisibility, context::*,
 };
 use futures::FutureExt;
 use gpui_util::Deferred;
@@ -768,6 +769,25 @@ impl<'a, T: 'static> Context<'a, T> {
             (),
             Box::new(move |window, cx| {
                 view.update(cx, |view, cx| callback(view, window, cx))
+                    .is_ok()
+            }),
+        );
+        activate();
+        subscription
+    }
+
+    /// Registers a callback to be invoked when the window's visibility changes
+    /// (see [`WindowVisibility`]).
+    pub fn observe_window_visibility(
+        &self,
+        window: &mut Window,
+        mut callback: impl FnMut(&mut T, WindowVisibility, &mut Window, &mut Context<T>) + 'static,
+    ) -> Subscription {
+        let view = self.weak_entity();
+        let (subscription, activate) = window.visibility_observers.insert(
+            (),
+            Box::new(move |visibility, window, cx| {
+                view.update(cx, |view, cx| callback(view, visibility, window, cx))
                     .is_ok()
             }),
         );

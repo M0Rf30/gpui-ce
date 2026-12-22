@@ -5,7 +5,7 @@ use crate::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Platform, Point, Render,
     Result, SharedString, Size, SystemNotification, SystemNotificationResponse, Task,
     TestDispatcher, TestPlatform, TestScreenCaptureSource, TestWindow, TextSystem, VisualContext,
-    Window, WindowBounds, WindowHandle, WindowOptions, app::GpuiMode, context::*,
+    Window, WindowBounds, WindowHandle, WindowOptions, WindowVisibility, app::GpuiMode, context::*,
     window::ElementArenaScope,
 };
 use anyhow::{anyhow, bail};
@@ -391,6 +391,16 @@ impl TestAppContext {
     pub fn simulate_system_notification_response(&self, response: SystemNotificationResponse) {
         self.test_platform
             .simulate_system_notification_response(response);
+    }
+
+    /// Simulates a change in whether the platform is presenting the window.
+    pub fn simulate_window_visibility_change(
+        &self,
+        window_handle: AnyWindowHandle,
+        visibility: WindowVisibility,
+    ) {
+        self.test_window(window_handle)
+            .simulate_visibility_change(visibility);
     }
 
     /// Resizes `window_handle` to `size`. See [`VisualTestContext::simulate_resize`].
@@ -950,6 +960,11 @@ impl VisualTestContext {
             modifiers: Modifiers::none(),
             capslock: Capslock { on },
         })
+    }
+
+    /// Simulates a change in whether the platform is presenting this window.
+    pub fn simulate_visibility_change(&self, visibility: WindowVisibility) {
+        self.simulate_window_visibility_change(self.window, visibility);
     }
 
     /// Resizes the window to `size`. See [`TestAppContext::simulate_window_resize`].

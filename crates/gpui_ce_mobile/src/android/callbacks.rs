@@ -51,6 +51,7 @@ pub(super) enum Callback {
     Close(Option<Box<dyn FnOnce() + 'static>>),
     Appearance(Box<dyn FnMut(WindowAppearance) + 'static>),
     Active(Box<dyn FnMut(bool) + 'static>),
+    Visibility(Box<dyn FnMut(bool) + 'static>),
     Insets(Box<dyn FnMut(WindowInsets) + 'static>),
     Quit(Box<dyn FnMut() -> bool + 'static>),
     OpenUrls(Box<dyn FnMut(Vec<String>) + 'static>),
@@ -65,6 +66,7 @@ pub(super) enum Event {
     Resize(Size<DevicePixels>, f32),
     Appearance(WindowAppearance),
     Active(bool),
+    Visibility(bool),
     Insets(WindowInsets),
     OpenUrls(Vec<String>),
     Reopen,
@@ -277,6 +279,10 @@ fn invoke(id: CallbackId, active: Arc<AtomicBool>, event: Event) {
             true
         }
         (Callback::Active(cb), Event::Active(v)) => {
+            cb(v);
+            true
+        }
+        (Callback::Visibility(cb), Event::Visibility(v)) => {
             cb(v);
             true
         }

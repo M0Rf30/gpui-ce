@@ -20,7 +20,7 @@ use gpui::{
     PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton,
     PromptLevel, RenderGlyphParams, RequestFrameOptions, Scene, Size, TileId,
     ValidatedRasterizedGlyph, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
-    WindowControlArea, WindowParams, px,
+    WindowControlArea, WindowParams, WindowVisibility, px,
 };
 
 #[derive(Debug)]
@@ -215,6 +215,13 @@ impl PlatformWindow for HeadlessWindow {
 
     fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
     }
+
+    fn visibility(&self) -> WindowVisibility {
+        // There is no display server: `draw` discards every scene.
+        WindowVisibility::Hidden
+    }
+
+    fn on_visibility_change(&self, _callback: Box<dyn FnMut(WindowVisibility)>) {}
 
     fn on_appearance_changed(&self, _callback: Box<dyn FnMut()>) {}
 
