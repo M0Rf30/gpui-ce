@@ -1273,7 +1273,15 @@ fn process_input_events(app: &AndroidApp, session: &NativeSession) {
                                 }
                             } else {
                                 win.handle_key_event(key_event);
-                                android_activity::InputStatus::Handled
+                                // Keys GPUI has no name for (volume, media buttons) never
+                                // reach the app: Android has to act on them.
+                                if crate::android::keyboard::android_keycode_to_key(key_code as i32)
+                                    .is_some()
+                                {
+                                    android_activity::InputStatus::Handled
+                                } else {
+                                    android_activity::InputStatus::Unhandled
+                                }
                             }
                         }
                         _ => android_activity::InputStatus::Unhandled,
